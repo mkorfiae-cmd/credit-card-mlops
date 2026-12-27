@@ -1,0 +1,151 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f2f5f8;
+  color: #182b41;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+header,
+main {
+  max-width: 1120px;
+  margin: auto;
+  padding: 24px;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+header {
+  align-items: center;
+  font-weight: 650;
+}
+main {
+  align-items: flex-start;
+  padding-top: 0;
+}
+form,
+aside {
+  background: white;
+  padding: clamp(18px, 3vw, 34px);
+  border: 1px solid #dfe6ee;
+  border-radius: 16px;
+}
+form {
+  flex: 1;
+  min-width: 0;
+}
+aside {
+  position: sticky;
+  top: 24px;
+  width: 32%;
+  background: #102f40;
+  color: white;
+}
+h1,
+h2 {
+  line-height: 1.2;
+  margin: 0 0 12px;
+}
+h1 {
+  font-size: 28px;
+}
+h2 {
+  font-size: 19px;
+}
+small,
+p {
+  color: #576b80;
+  font-size: 14px;
+}
+aside p,
+aside small {
+  color: #c1d9e3;
+}
+output {
+  display: block;
+  font-size: 38px;
+  font-weight: 700;
+  color: #75e3c9;
+  margin: 15px 0;
+}
+section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px;
+  margin: 24px 0 32px;
+}
+input,
+select,
+button {
+  border: 1px solid #c7d4e0;
+  border-radius: 8px;
+  font: inherit;
+  padding: 9px;
+  min-width: 0;
+  width: 100%;
+  background: #fff;
+  color: inherit;
+}
+input:focus,
+select:focus {
+  outline: 2px solid #007968;
+}
+label,
+b {
+  font-size: 14px;
+  font-weight: 550;
+}
+label input,
+label select {
+  display: block;
+  margin-top: 6px;
+}
+.history {
+  display: grid;
+  grid-template-columns: 60px 1fr 1.65fr 1.65fr;
+  align-items: center;
+  gap: 8px;
+}
+button {
+  cursor: pointer;
+  width: auto;
+  padding: 11px 15px;
+  margin-top: 22px;
+}
+button[type="submit"] {
+  background: #007668;
+  color: white;
+  border-color: #007668;
+}
+button:hover {
+  filter: brightness(0.93);
+}
+@media (max-width: 800px) {
+  main {
+    flex-direction: column;
+  }
+  aside,
+  form {
+    width: 100%;
+  }
+  aside {
+    position: static;
+  }
+  header,
+  main {
+    padding: 12px;
+  }
+  .history {
+    grid-template-columns: 50px 1fr 1.4fr 1.4fr;
+    gap: 4px;
+  }
+  input {
+    padding: 7px 4px;
+  }
+  button {
+    margin-top: 12px;
+  }
+}

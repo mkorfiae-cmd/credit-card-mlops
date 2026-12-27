@@ -1,0 +1,8 @@
+services:
+  backend:
+    build:
+      target: backend-gpu
+    environment:
+      MODEL_VERSION: v3
+      MODEL_DEVICE: cuda
+    gpus: all

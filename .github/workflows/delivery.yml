@@ -1,0 +1,200 @@
+name: Scoring delivery
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full SHA of main
+        type: string
+        required: true
+      candidate:
+        description: Signed Airflow payload (empty for the DVC release)
+        type: string
+        required: false
+      signature:
+        description: Airflow signature
+        type: string
+        required: false
+
+permissions:
+  contents: read
+concurrency:
+  group: credit-delivery
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    # Отсутствие флага блокирует всю цепочку доставки.
+    if: >-
+      vars.ENABLE_CLOUD_DEPLOY == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      github.sha == inputs.revision
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: validate
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DVC_REMOTE_URL: ${{ vars.DVC_REMOTE_URL }}
+      DVC_ENDPOINT_URL: https://storage.yandexcloud.net
+      AWS_DEFAULT_REGION: ru-central1
+      DVC_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: azure/setup-kubectl@v5
+      - uses: ./.github/actions/setup
+      - name: Restore the pinned DVC snapshot for delivery
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.DVC_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DVC_SECRET_KEY }}
+        run: |
+          test -n "$DVC_REMOTE_URL" && test -n "$AWS_ACCESS_KEY_ID" && test -n "$AWS_SECRET_ACCESS_KEY" || exit 1
+          dvc remote add --local -f shared "$DVC_REMOTE_URL"
+          dvc remote modify --local shared endpointurl "$DVC_ENDPOINT_URL"
+          dvc pull -r shared
+          git diff --exit-code -- dvc.lock data/raw
+      - name: Verify the full model and API suite with Redis
+        env:
+          TEST_REDIS_PORT: '6379'
+        run: |
+          python -m pytest -q
+          python scripts/check_redis.py
+      - name: Check branch, SHA, Airflow signature and model files
+        env:
+          REVISION: ${{ inputs.revision }}
+          CANDIDATE: ${{ inputs.candidate }}
+          SIGNATURE: ${{ inputs.signature }}
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.DVC_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DVC_SECRET_KEY }}
+        run: python -m src.release
+      - name: Build once
+        env:
+          REGISTRY_ID: ${{ vars.REGISTRY_ID }}
+        run: python scripts/images.py build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-images
+          path: out/
+          compression-level: 0
+          retention-days: 1
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-images
+          path: out
+      - run: python scripts/images.py test
+      - uses: aquasecurity/setup-trivy@v0.3.1
+      - name: Scan every built image
+        run: |
+          jq -r '.images[].tag' out/release.json | while read -r tag; do
+            trivy image --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 "$tag" || exit 1
+          done
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: registry
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-images
+          path: out
+      - uses: docker/login-action@v4
+        with:
+          registry: cr.yandex
+          username: json_key
+          password: ${{ secrets.YC_REGISTRY_KEY }}
+      - run: python scripts/images.py publish
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-release
+          path: out/release.json
+
+  staging:
+    name: Deploy and monitor staging
+    needs: publish
+    runs-on: [self-hosted, linux, scoring-staging]
+    environment: staging
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: verified-release
+          path: out
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install PyYAML==6.0.5
+      - name: Check revision, deploy and roll back on failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KUBE_CONTEXT: ${{ vars.KUBE_CONTEXT }}
+          SCORING_HOST: ${{ vars.SCORING_HOST }}
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          umask 077
+          export KUBECONFIG="$(mktemp)"
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          printf '%s' "$KUBE_CONFIG" | base64 --decode > "$KUBECONFIG"
+          python scripts/deploy.py staging
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: staging-measurements
+          path: out/staging.json
+
+  production:
+    name: Deploy and monitor production
+    needs: staging
+    runs-on: [self-hosted, linux, scoring-production]
+    environment: production
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: verified-release
+          path: out
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install PyYAML==6.0.5
+      - name: Check revision, deploy and roll back on failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KUBE_CONTEXT: ${{ vars.KUBE_CONTEXT }}
+          SCORING_HOST: ${{ vars.SCORING_HOST }}
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          umask 077
+          export KUBECONFIG="$(mktemp)"
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          printf '%s' "$KUBE_CONFIG" | base64 --decode > "$KUBECONFIG"
+          python scripts/deploy.py production
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: production-measurements
+          path: out/production.json

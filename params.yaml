@@ -1,0 +1,24 @@
+seed: 42
+split:
+  reserve: 0.10
+  train: 0.70
+model:
+  threshold: 0.5
+  max_iter: 1000
+  n_estimators: 200
+  max_depth: 10
+  min_samples_split: 10
+  min_samples_leaf: 5
+nn:
+  hidden: [64, 32]
+  batch_size: 256
+  epochs: 30
+  patience: 5
+  learning_rate: 0.001
+onnx:
+  max_abs_error: 0.00001
+  max_auc_loss: 0.005
+  max_f1_loss: 0.02
+  max_recall_loss: 0.03
+  warmup: 10
+  repeats: 100

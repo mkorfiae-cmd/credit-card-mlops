@@ -1,0 +1,280 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python -m src.prepare_data
+    deps:
+    - path: data/raw/UCI_Credit_Card.csv
+      hash: md5
+      md5: 940b416bb13a9b24bb5c9e1589284005
+      size: 2862995
+    - path: requirements.txt
+      hash: md5
+      md5: 7fb092c5b18cf51beecf1f1deba7dc7e
+      size: 553
+    - path: src/features.py
+      hash: md5
+      md5: 33ee35b92bddf287dc4d0b120abdee3d
+      size: 917
+    - path: src/prepare_data.py
+      hash: md5
+      md5: 1194f58ad44297920ff4b0bb06d775a8
+      size: 2746
+    params:
+      params.yaml:
+        seed: 42
+        split:
+          reserve: 0.1
+          train: 0.7
+    outs:
+    - path: artifacts/prepared
+      hash: md5
+      md5: 6ccba62debabe9b353985ab4feed6602.dir
+      size: 3647779
+      nfiles: 4
+  train:
+    cmd: python -m src.train_model
+    deps:
+    - path: artifacts/prepared
+      hash: md5
+      md5: 6ccba62debabe9b353985ab4feed6602.dir
+      size: 3647779
+      nfiles: 4
+    - path: requirements.txt
+      hash: md5
+      md5: 7fb092c5b18cf51beecf1f1deba7dc7e
+      size: 553
+    - path: src/features.py
+      hash: md5
+      md5: 33ee35b92bddf287dc4d0b120abdee3d
+      size: 917
+    - path: src/pipeline.py
+      hash: md5
+      md5: 351d4abaff9632135d9758adf6ea9003
+      size: 1561
+    - path: src/train_model.py
+      hash: md5
+      md5: b87ec8bbca006955082f8c68752e90a8
+      size: 2216
+    params:
+      params.yaml:
+        model:
+          threshold: 0.5
+          max_iter: 1000
+          n_estimators: 200
+          max_depth: 10
+          min_samples_split: 10
+          min_samples_leaf: 5
+        seed: 42
+    outs:
+    - path: artifacts/model
+      hash: md5
+      md5: cc26b930faf356c8fe88e35a35356377.dir
+      size: 14558380
+      nfiles: 3
+  train_nn:
+    cmd: python -m src.train_nn
+    deps:
+    - path: artifacts/model
+      hash: md5
+      md5: cc26b930faf356c8fe88e35a35356377.dir
+      size: 14558380
+      nfiles: 3
+    - path: artifacts/prepared/test.csv
+      hash: md5
+      md5: 1ee24b3e90bf11ba61dd575b9e6678f3
+      size: 492399
+    - path: artifacts/prepared/train.csv
+      hash: md5
+      md5: 646ed1beaf1fb03a2968cb659d1930a3
+      size: 2297408
+    - path: artifacts/prepared/validation.csv
+      hash: md5
+      md5: fd365c1989bbb53b985ffb84f4c8b82e
+      size: 492737
+    - path: requirements.txt
+      hash: md5
+      md5: 7fb092c5b18cf51beecf1f1deba7dc7e
+      size: 553
+    - path: src/features.py
+      hash: md5
+      md5: 33ee35b92bddf287dc4d0b120abdee3d
+      size: 917
+    - path: src/pipeline.py
+      hash: md5
+      md5: 351d4abaff9632135d9758adf6ea9003
+      size: 1561
+    - path: src/scoring_mlp.py
+      hash: md5
+      md5: e82247435ac9786e2bd4194ef585c2dc
+      size: 1092
+    - path: src/train_model.py
+      hash: md5
+      md5: b87ec8bbca006955082f8c68752e90a8
+      size: 2216
+    - path: src/train_nn.py
+      hash: md5
+      md5: 6db62072cedf64d77e10b239d2204d67
+      size: 4054
+    params:
+      params.yaml:
+        nn:
+          hidden:
+          - 64
+          - 32
+          batch_size: 256
+          epochs: 30
+          patience: 5
+          learning_rate: 0.001
+        seed: 42
+    outs:
+    - path: artifacts/v3
+      hash: md5
+      md5: 22c11ded7db03054bb7188c94ed12471.dir
+      size: 25008
+      nfiles: 3
+  export_onnx:
+    cmd: python -m src.export_onnx
+    deps:
+    - path: artifacts/v3
+      hash: md5
+      md5: 22c11ded7db03054bb7188c94ed12471.dir
+      size: 25008
+      nfiles: 3
+    - path: src/export_onnx.py
+      hash: md5
+      md5: 6e0c95d7423548e25d5204fdebbc57a3
+      size: 1208
+    - path: src/scoring_mlp.py
+      hash: md5
+      md5: e82247435ac9786e2bd4194ef585c2dc
+      size: 1092
+    outs:
+    - path: artifacts/onnx_fp32
+      hash: md5
+      md5: 98fdfd89206e3ba1c0998eb12693ba2d.dir
+      size: 16953
+      nfiles: 1
+  quantize_onnx:
+    cmd: python -m src.quantize_onnx
+    deps:
+    - path: artifacts/onnx_fp32
+      hash: md5
+      md5: 98fdfd89206e3ba1c0998eb12693ba2d.dir
+      size: 16953
+      nfiles: 1
+    - path: artifacts/v3
+      hash: md5
+      md5: 22c11ded7db03054bb7188c94ed12471.dir
+      size: 25008
+      nfiles: 3
+    - path: src/export_onnx.py
+      hash: md5
+      md5: 6e0c95d7423548e25d5204fdebbc57a3
+      size: 1208
+    - path: src/quantize_onnx.py
+      hash: md5
+      md5: 6b5bdc7b7be234e4582bea7b91c2f49b
+      size: 589
+    - path: src/scoring_mlp.py
+      hash: md5
+      md5: e82247435ac9786e2bd4194ef585c2dc
+      size: 1092
+    outs:
+    - path: artifacts/onnx_int8
+      hash: md5
+      md5: 6e268c3afc94821e1f29018f8a0cfbe9.dir
+      size: 8791
+      nfiles: 1
+  validate_onnx:
+    cmd: python -m src.validate_onnx
+    deps:
+    - path: artifacts/onnx_fp32
+      hash: md5
+      md5: 98fdfd89206e3ba1c0998eb12693ba2d.dir
+      size: 16953
+      nfiles: 1
+    - path: artifacts/onnx_int8
+      hash: md5
+      md5: 6e268c3afc94821e1f29018f8a0cfbe9.dir
+      size: 8791
+      nfiles: 1
+    - path: artifacts/prepared/test.csv
+      hash: md5
+      md5: 1ee24b3e90bf11ba61dd575b9e6678f3
+      size: 492399
+    - path: artifacts/v3
+      hash: md5
+      md5: 22c11ded7db03054bb7188c94ed12471.dir
+      size: 25008
+      nfiles: 3
+    - path: src/runtime.py
+      hash: md5
+      md5: 09ebc357955110a035c3256b2c8b6686
+      size: 1015
+    - path: src/train_model.py
+      hash: md5
+      md5: b87ec8bbca006955082f8c68752e90a8
+      size: 2216
+    - path: src/validate_onnx.py
+      hash: md5
+      md5: 1de2f30ba1dea0259db9e7c41d362013
+      size: 3301
+    params:
+      params.yaml:
+        onnx:
+          max_abs_error: 1e-05
+          max_auc_loss: 0.005
+          max_f1_loss: 0.02
+          max_recall_loss: 0.03
+          warmup: 10
+          repeats: 100
+    outs:
+    - path: artifacts/validation_onnx
+      hash: md5
+      md5: ef513703a8d55a1bb9f7f4bc094021d9.dir
+      size: 2480
+      nfiles: 1
+  benchmark_cpu:
+    cmd: python -m src.benchmark --device cpu --batch-sizes 1 32
+    deps:
+    - path: artifacts/onnx_fp32
+      hash: md5
+      md5: 98fdfd89206e3ba1c0998eb12693ba2d.dir
+      size: 16953
+      nfiles: 1
+    - path: artifacts/onnx_int8
+      hash: md5
+      md5: 6e268c3afc94821e1f29018f8a0cfbe9.dir
+      size: 8791
+      nfiles: 1
+    - path: artifacts/prepared/test.csv
+      hash: md5
+      md5: 1ee24b3e90bf11ba61dd575b9e6678f3
+      size: 492399
+    - path: artifacts/v3
+      hash: md5
+      md5: 22c11ded7db03054bb7188c94ed12471.dir
+      size: 25008
+      nfiles: 3
+    - path: artifacts/validation_onnx
+      hash: md5
+      md5: ef513703a8d55a1bb9f7f4bc094021d9.dir
+      size: 2480
+      nfiles: 1
+    - path: src/benchmark.py
+      hash: md5
+      md5: 1b1b314faaa28d65b2a7cd962597c330
+      size: 2943
+    - path: src/runtime.py
+      hash: md5
+      md5: 09ebc357955110a035c3256b2c8b6686
+      size: 1015
+    params:
+      params.yaml:
+        onnx.repeats: 100
+        onnx.warmup: 10
+    outs:
+    - path: artifacts/benchmark_cpu.json
+      hash: md5
+      md5: 31cc88ac298635bf5d0b5d1e7e4d76df
+      size: 2900

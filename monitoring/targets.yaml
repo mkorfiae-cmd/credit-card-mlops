@@ -1,0 +1,40 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: scoring
+spec:
+  namespaceSelector:
+    matchNames: [scoring-local, scoring-staging, scoring-production]
+  selector:
+    matchLabels: {app: backend}
+  podMetricsEndpoints:
+    - port: http
+      interval: 10s
+      path: /metrics
+      relabelings:
+        - {sourceLabels: [__meta_kubernetes_pod_label_environment], targetLabel: environment}
+        - {sourceLabels: [__meta_kubernetes_pod_label_app], targetLabel: service}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: scoring
+spec:
+  groups:
+    - name: scoring
+      interval: 15s
+      rules:
+        - alert: ScoringUnavailable
+          expr: |
+            (kube_deployment_status_replicas_available{deployment="backend", namespace=~"scoring-(local|staging|production)"} == 0)
+            or (max by(namespace) (scoring_ready) == 0)
+          for: 1m
+          labels: {severity: critical, team: scoring}
+          annotations: {summary: "No ready scoring replicas", runbook: "docs/runbook.md#scoringunavailable"}
+        - alert: ScoringErrors
+          expr: |
+            sum by(namespace) (rate(scoring_requests_total{route="/predict",status=~"5.."}[2m]))
+            / sum by(namespace) (rate(scoring_requests_total{route="/predict"}[2m])) > 0.05
+          for: 1m
+          labels: {severity: warning, team: scoring}
+          annotations: {summary: "Over 5% server errors", runbook: "docs/runbook.md#scoringerrors"}

@@ -1,0 +1,70 @@
+stages:
+  prepare:
+    cmd: python -m src.prepare_data
+    deps:
+      - data/raw/UCI_Credit_Card.csv
+      - src/features.py
+      - src/prepare_data.py
+      - requirements.txt
+    params: [seed, split]
+    outs:
+      - artifacts/prepared
+  train:
+    cmd: python -m src.train_model
+    deps:
+      - artifacts/prepared
+      - src/features.py
+      - src/pipeline.py
+      - src/train_model.py
+      - requirements.txt
+    params: [seed, model]
+    outs:
+      - artifacts/model
+  train_nn:
+    cmd: python -m src.train_nn
+    deps:
+      - artifacts/prepared/train.csv
+      - artifacts/prepared/validation.csv
+      - artifacts/prepared/test.csv
+      - artifacts/model
+      - src/features.py
+      - src/train_model.py
+      - src/pipeline.py
+      - src/scoring_mlp.py
+      - src/train_nn.py
+      - requirements.txt
+    params: [seed, nn]
+    outs:
+      - artifacts/v3
+  export_onnx:
+    cmd: python -m src.export_onnx
+    deps: [artifacts/v3, src/export_onnx.py, src/scoring_mlp.py]
+    outs: [artifacts/onnx_fp32]
+  quantize_onnx:
+    cmd: python -m src.quantize_onnx
+    deps: [artifacts/v3, artifacts/onnx_fp32, src/export_onnx.py, src/quantize_onnx.py, src/scoring_mlp.py]
+    outs: [artifacts/onnx_int8]
+  validate_onnx:
+    cmd: python -m src.validate_onnx
+    deps:
+      - artifacts/v3
+      - artifacts/onnx_fp32
+      - artifacts/onnx_int8
+      - artifacts/prepared/test.csv
+      - src/validate_onnx.py
+      - src/runtime.py
+      - src/train_model.py
+    params: [onnx]
+    outs: [artifacts/validation_onnx]
+  benchmark_cpu:
+    cmd: python -m src.benchmark --device cpu --batch-sizes 1 32
+    deps:
+      - artifacts/validation_onnx
+      - artifacts/onnx_fp32
+      - artifacts/onnx_int8
+      - artifacts/v3
+      - artifacts/prepared/test.csv
+      - src/benchmark.py
+      - src/runtime.py
+    params: [onnx.warmup, onnx.repeats]
+    outs: [artifacts/benchmark_cpu.json]

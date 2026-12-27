@@ -1,0 +1,10 @@
+groups:
+  - name: scoring-logs
+    interval: 15s
+    rules:
+      - alert: ScoringModelLoadFailed
+        expr: |
+          sum by (namespace) (count_over_time({service="backend"} | json | event="model_load_failed" | __error__="" [2m])) > 0
+        for: 15s
+        labels: {severity: critical, team: scoring}
+        annotations: {summary: "Model load failed", runbook: "docs/runbook.md#scoringmodelloadfailed"}

@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: scoring-production
+resources: [../../cloud, namespace.yaml]
+components: [../../cache]
+labels:
+  - pairs: {environment: production}
+    includeTemplates: true
+images:
+  - {name: scoring-backend, newName: registry.invalid/scoring/backend, newTag: production}
+  - {name: scoring-frontend, newName: registry.invalid/scoring/frontend, newTag: production}
+patches:
+  - target: {kind: Ingress, name: scoring}
+    patch: |-
+      - op: add
+        path: /spec/rules/0/host
+        value: scoring-production.example.invalid
+  - target: {kind: HorizontalPodAutoscaler, name: backend}
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+replicas:
+  - {name: frontend, count: 2}

@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: frontend}
+  template:
+    metadata:
+      labels: {app: frontend}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile: {type: RuntimeDefault}
+      volumes:
+        - {name: config, emptyDir: {}}
+        - {name: run, emptyDir: {}}
+        - {name: cache, emptyDir: {}}
+      containers:
+        - name: frontend
+          image: scoring-frontend:local
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"], add: ["NET_BIND_SERVICE"]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/nginx/conf.d}
+            - {name: run, mountPath: /run}
+            - {name: cache, mountPath: /var/cache/nginx}
+          ports:
+            - {name: http, containerPort: 80}
+          env:
+            - name: BACKEND_URL
+              valueFrom:
+                configMapKeyRef: {name: scoring, key: BACKEND_URL}
+          resources:
+            requests: {cpu: 30m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          startupProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 3
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  labels: {app: frontend}
+spec:
+  selector: {app: frontend}
+  ports:
+    - {name: http, port: 80, targetPort: http}

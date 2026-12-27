@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: scoring-observe
+resources: [services.yaml, targets.yaml]
+configMapGenerator:
+  - name: scoring-telemetry
+    files: [channel.py, loki.yaml, alloy.alloy]
+  - name: scoring-alerts
+    files: [log-rules.yaml]
+  - name: scoring-dashboard
+    files: [scoring.json]
+    options:
+      labels: {grafana_dashboard: "1"}

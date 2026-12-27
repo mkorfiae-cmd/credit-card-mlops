@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: scoring-local
+resources: [../../base, namespace.yaml]
+labels:
+  - pairs: {environment: local}
+    includeTemplates: true
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: backend}
+      spec:
+        template:
+          spec:
+            volumes:
+              - name: window
+                configMap: {name: scoring-window, optional: true}
+            containers:
+              - name: backend
+                volumeMounts:
+                  - {name: window, mountPath: /service/artifacts/monitoring, readOnly: true}

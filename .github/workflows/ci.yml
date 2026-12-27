@@ -1,0 +1,48 @@
+name: Scoring CI
+on:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  DVC_NO_ANALYTICS: '1'
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: azure/setup-kubectl@v5
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.12.2
+          terraform_wrapper: false
+      - uses: ./.github/actions/setup
+      - name: Check Compose, Kubernetes, Terraform and tests without model artifacts
+        run: python scripts/check_ci.py
+      - name: Save pytest report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scoring-ci-tests
+          path: out/ci/pytest.xml
+          if-no-files-found: warn
+      - name: Scan tracked source, IaC and dependencies
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scanners: secret,misconfig,vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          skip-dirs: .dvc,artifacts,data/raw,infra/envs/staging/.terraform,infra/envs/production/.terraform
+      - name: Python dependency audit
+        run: |
+          python -m pip freeze --exclude-editable | sed 's/+cpu$//' > "$RUNNER_TEMP/installed.txt"
+          pipx run pip-audit --disable-pip --no-deps -r "$RUNNER_TEMP/installed.txt"

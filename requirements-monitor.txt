@@ -1,0 +1,7 @@
+locust==2.48.0
+evidently==0.7.23
+prometheus-client==0.27.0
+pandas==2.2.3
+filelock==4.7.0
+PyYAML==6.0.5
+scipy==1.18.1

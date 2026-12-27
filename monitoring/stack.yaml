@@ -1,0 +1,37 @@
+fullnameOverride: observability
+prometheus:
+  prometheusSpec:
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    retention: 2d
+grafana:
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: scoring-observe
+  additionalDataSources:
+    - name: ScoringLogs
+      type: loki
+      uid: scoring-loki
+      access: proxy
+      url: http://loki:3100
+alertmanager:
+  config:
+    global:
+      resolve_timeout: 2m
+    route:
+      receiver: discard
+      group_by: [alertname, namespace]
+      group_wait: 5s
+      group_interval: 10s
+      repeat_interval: 15m
+      routes:
+        - receiver: scoring
+          matchers: ['team="scoring"']
+    receivers:
+      - name: discard
+      - name: scoring
+        webhook_configs:
+          - url: http://test-channel:8080/alerts
+            send_resolved: true

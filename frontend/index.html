@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Кредитный скоринг</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <span>Кредитный скоринг</span
+      ><small id="model">Подключение к модели…</small>
+    </header>
+    <main>
+      <form id="application">
+        <h1>Профиль клиента</h1>
+        <p>
+          Проверьте данные заявки и платежи за шесть месяцев. Суммы указаны в
+          тайваньских долларах.
+        </p>
+        <section>
+          <label
+            >Лимит карты<input
+              type="number"
+              name="LIMIT_BAL"
+              value="20000"
+              required
+              min="1"
+          /></label>
+          <label
+            >Возраст<input
+              type="number"
+              name="AGE"
+              value="24"
+              required
+              min="18"
+          /></label>
+          <label
+            >Пол<select name="SEX">
+              <option value="1">Мужской</option>
+              <option value="2" selected>Женский</option>
+            </select></label
+          >
+          <label
+            >Образование<select name="EDUCATION">
+              <option value="1">Аспирантура</option>
+              <option value="2" selected>Университет</option>
+              <option value="3">Школа</option>
+              <option value="4">Другое</option>
+            </select></label
+          >
+          <label
+            >Семейное положение<select name="MARRIAGE">
+              <option value="1">В браке</option>
+              <option value="2">Вне брака</option>
+              <option value="3">Другое</option>
+            </select></label
+          >
+        </section>
+        <h2>Платёжная история</h2>
+        <p>
+          От последнего месяца к более ранним. Статус платежа указан кодом UCI
+          от −2 до 8.
+        </p>
+        <div class="history">
+          <b>Месяц</b><b>Статус</b><b>Счёт</b><b>Платёж</b>
+        </div>
+        <button type="submit">Рассчитать вероятность</button>
+        <button type="reset">Сбросить</button>
+      </form>
+      <aside aria-live="polite">
+        <h2>Дефолт в следующем месяце</h2>
+        <output id="score">—</output>
+        <div id="result">Заполните заявку и запустите расчёт.</div>
+        <p id="details"></p>
+        <small
+          >Учебная модель. Оценка не является решением о выдаче кредита.</small
+        >
+      </aside>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,4 @@
+window_seconds: 30
+min_predictions: 20
+max_error_rate: 0.01
+max_p95_ms: 250

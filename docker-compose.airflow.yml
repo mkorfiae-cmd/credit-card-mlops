@@ -1,0 +1,31 @@
+services:
+  airflow:
+    image: credit-retrainer:2.10.5-torch2.13.0-v1
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: airflow
+      args:
+        SOURCE_SHA: ${SOURCE_SHA:-local}
+    environment:
+      TRAINER_IMAGE: credit-retrainer:2.10.5-torch2.13.0-v1
+      DVC_REMOTE_URL: ${DVC_REMOTE_URL:-/dvc-store}
+      DVC_ENDPOINT_URL: ${DVC_ENDPOINT_URL:-https://storage.yandexcloud.net}
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      DELIVERY_REPOSITORY:
+      DELIVERY_TOKEN:
+      RELEASE_SIGNING_KEY:
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - airflow-home:/home/scoring/airflow
+      - ./artifacts/retraining:/service/artifacts/retraining
+      - type: bind
+        source: ${DVC_STORE_PATH:-../credit-card-dvc-store}
+        target: /dvc-store
+        read_only: true
+        bind:
+          create_host_path: false
+volumes:
+  airflow-home:
